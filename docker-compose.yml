@@ -18,7 +18,7 @@ services:
       retries: 10
 
   ollama:
-    image: ollama/ollama:latest                     # локальное распознавание: фото не уходят в чужие облака
+    image: ollama/ollama:latest                     # распознавание на вашем сервере; доставка снимка идёт через Telegram
     restart: unless-stopped
     volumes:
       - ollama_data:/root/.ollama                   # после запуска: docker compose exec ollama ollama pull <модель из OLLAMA_VISION_MODEL>
@@ -43,6 +43,7 @@ services:
       N8N_HOST: ${HOST}
       N8N_PROTOCOL: https
       WEBHOOK_URL: https://${HOST}/
+      N8N_PROXY_HOPS: "1"                         # один reverse proxy в этой схеме: cloudflared
       N8N_RESTRICT_FILE_ACCESS_TO: /backups
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"         # сценарий читает $env.ARCHIVE_KEY_HEX, ADMIN_CHAT_ID, OLLAMA_VISION_MODEL
       NODE_FUNCTION_ALLOW_BUILTIN: crypto           # узел Code считает SHA-256 и шифрует фото AES-256-GCM

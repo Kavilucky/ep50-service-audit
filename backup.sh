@@ -5,11 +5,16 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -f .env ] || { echo "нет файла .env рядом со скриптом"; exit 1; }
-set -a; . ./.env; set +a
-STAMP="$(date +%Y%m%d_%H%M%S)"
+umask 077
+STAMP="$(date -u +%Y%m%d_%H%M%S)"
 OUT="${BACKUP_DIR:-./backups}"
-mkdir -p "$OUT"
-docker compose exec -T postgres pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$OUT/db_${STAMP}.sql.gz"
-tar czf "$OUT/config_${STAMP}.tar.gz" .env docker-compose.yml init.sql
-ls -lh "$OUT"/*"${STAMP}"*
-echo "Готово. Скопируйте файлы из $OUT на второй носитель и вне сервера, затем проверьте восстановление и расшифровку фото на тестовой машине."
+mkdir -p -- "$OUT"
+STAGE="$(mktemp -d "$OUT/.serviceaudit_${STAMP}.XXXXXX")"
+trap 'rm -f -- "$STAGE/db.sql.gz" "$STAGE/config.tar.gz"; rmdir -- "$STAGE" 2>/dev/null || :' EXIT
+docker compose exec -T postgres sh -ec 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip > "$STAGE/db.sql.gz"
+# Здесь только файлы для повторного развёртывания. Рабочий .env и ключи хранятся отдельно.
+tar -czf "$STAGE/config.tar.gz" -- .env.example docker-compose.yml init.sql service_audit_n8n.json
+NAME="serviceaudit_${STAMP}_${STAGE##*.}"
+mv -- "$STAGE" "$OUT/$NAME"
+trap - EXIT
+echo "Готово: $OUT/$NAME. Скопируйте комплект на второй носитель и вне сервера, затем проверьте восстановление."
